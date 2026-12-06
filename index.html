@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Albero di Natale LED Pro</title>
+<style>
+:root{--bg:#0f1a14;--panel:#17261d;--text:#f2efe6;--muted:#9db3a3;--line:#2c4435;--red:#d6372f;--green:#2f9e57;--gold:#e6b34a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,sans-serif;padding:16px;max-width:560px;margin-inline:auto}
+h1{font-size:1.4rem;margin:0 0 12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+h2{font-size:1rem;margin:0 0 8px}
+label{display:block;font-size:.85rem;color:var(--muted);margin:8px 0 4px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+button,select,input[type=number]{padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font-size:1rem}
+button{cursor:pointer}
+button.on{outline:2px solid var(--gold)}
+button.main{background:var(--green);border-color:var(--green)}
+button.sw{height:46px;border:none}
+input[type=color]{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:2px}
+input[type=range]{width:100%}
+.chk{display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--text);font-size:.95rem}
+#status,#log{font-size:.8rem;color:var(--muted)}
+#log{white-space:pre-wrap;word-break:break-all;min-height:3em;margin:8px 0 0}
+</style>
+</head>
+<body>
+<h1>Albero di Natale</h1>
+
+<div class="panel">
+  <button class="main" id="connect" style="width:100%">Connetti ai LED</button>
+  <div id="status">Chiudi l’app LED LAMP, poi tocca Connetti.</div>
+  <div class="grid" style="margin-top:8px"><button id="pon">Accendi</button><button id="poff">Spegni</button></div>
+</div>
+
+<div class="panel">
+  <h2>Colori</h2>
+  <div class="grid" id="swatches"></div>
+  <label for="pick">Colore personalizzato</label>
+  <input type="color" id="pick" value="#ff0000">
+</div>
+
+<div class="panel">
+  <h2>Animazioni di Natale</h2>
+  <div class="grid" id="anims"></div>
+  <button id="music" style="width:100%;margin-top:8px">Musica (usa il microfono)</button>
+  <button id="stop" style="width:100%;margin-top:8px">Ferma animazione</button>
+  <label for="speed">Velocità</label>
+  <input type="range" id="speed" min="1" max="10" value="5">
+</div>
+
+<div class="panel">
+  <h2>Sequenza automatica</h2>
+  <div class="row">
+    <select id="seqsec"><option value="15">cambia ogni 15 s</option><option value="30" selected>ogni 30 s</option><option value="60">ogni 1 min</option><option value="180">ogni 3 min</option></select>
+    <button id="seq">Avvia sequenza</button>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Effetti della striscia (0–210)</h2>
+  <div class="row"><button id="prev">−</button><input type="number" id="idx" min="0" max="210" value="0"><button id="next">+</button></div>
+  <div class="grid" style="margin-top:8px"><button id="sendfx">Applica</button><button id="rnd">Casuale</button></div>
+  <div class="row" style="margin-top:8px">
+    <select id="toursec"><option value="10">ogni 10 s</option><option value="20" selected>ogni 20 s</option><option value="45">ogni 45 s</option></select>
+    <button id="tour">Giro degli effetti</button>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Timer spegnimento</h2>
+  <div class="row">
+    <select id="sleep"><option value="0">nessuno</option><option value="15">15 minuti</option><option value="30">30 minuti</option><option value="60">1 ora</option><option value="120">2 ore</option><option value="240">4 ore</option></select>
+    <button id="setsleep">Imposta</button>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Impostazioni</h2>
+  <label for="bri">Luminosità</label>
+  <input type="range" id="bri" min="5" max="100" value="100">
+  <div class="grid">
+    <div><label for="order">Ordine colori</label>
+      <select id="order"><option>RGB</option><option>GRB</option><option>RBG</option><option>GBR</option><option>BRG</option><option>BGR</option></select></div>
+    <div><label for="proto">Protocollo</label>
+      <select id="proto"><option value="A">A (7B FF)</option><option value="B">B (7E FF)</option></select></div>
+  </div>
+  <label class="chk"><input type="checkbox" id="wake"> Tieni lo schermo acceso</label>
+  <pre id="log">—</pre>
+</div>
+
+<script src="ble.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const U=a=>new Uint8Array(a),hex=d=>[...d].map(v=>v.toString(16).padStart(2,'0')).join(' ');
+let devId=null,ch=null,queue=Promise.resolve(),pending=0,anim=null,seqT=null,tourT=null,sleepT=null,micStop=null,wl=null,logs=[];
+const SVC='0000ffe0-0000-1000-8000-00805f9b34fb',CHR='0000ffe1-0000-1000-8000-00805f9b34fb';
+const status=t=>$('status').textContent=t;
+function log(t){logs.push(t);if(logs.length>4)logs.shift();$('log').textContent=logs.join('\n')}
+function ld(k,d){try{return localStorage.getItem(k)||d}catch(e){return d}}
+function sv(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+
+function send(d){
+  pending++;
+  queue=queue.then(async()=>{
+    try{
+      if(!ch){log('NON CONNESSO');return}
+      const dv=new DataView(U(d).buffer);try{await Ble.writeWithoutResponse(devId,SVC,CHR,dv)}catch(e){await Ble.write(devId,SVC,CHR,dv)}
+      log('ok '+hex(d));await new Promise(r=>setTimeout(r,30));
+    }catch(e){log('ERRORE '+e.message)}finally{pending--}
+  });
+}
+const rgbOf=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const toHex=v=>'#'+v.map(x=>Math.max(0,Math.min(255,Math.round(x))).toString(16).padStart(2,'0')).join('');
+function hsv(h,s,v){h=((h%360)+360)%360;const c=v*s,x=c*(1-Math.abs((h/60)%2-1)),m=v-c;
+  const [r,g,b]=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
+  return toHex([(r+m)*255,(g+m)*255,(b+m)*255])}
+const mix=(a,b,m)=>{const A=rgbOf(a),B=rgbOf(b);return toHex(A.map((v,i)=>v+(B[i]-v)*m))};
+
+function colorPkt(h,k=1){
+  const v=rgbOf(h).map(x=>x*$('bri').value/100*k),m={R:v[0],G:v[1],B:v[2]};
+  const [a,b,c]=$('order').value.split('').map(q=>Math.round(m[q]));
+  return $('proto').value==='A'?[0x7B,0xFF,0x07,a,b,c,0x00,0xFF,0xBF]:[0x7E,0xFF,0x05,0x03,a,b,c,0xFF,0xEF];
+}
+const color=(h,k)=>send(colorPkt(h,k));
+const power=on=>send($('proto').value==='A'?[0x7B,0xFF,0x04,on?3:2,0xFF,0xFF,0xFF,0xFF,0xBF]:[0x7E,0xFF,0x04,on?1:0,0xFF,0xFF,0xFF,0xFF,0xEF]);
+
+const R='#ff0000',G='#00ff00',O='#ff9a00',W='#ffffff';
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const slow=s=>2300-s*200;
+const A={
+  alt:{n:'Rosso e verde',d:slow,f:t=>[t%2?G:R,1]},
+  tri:{n:'Rosso, verde, oro',d:slow,f:t=>[[R,G,O][t%3],1]},
+  candy:{n:'Bastoncino di zucchero',d:slow,f:t=>[t%2?W:R,1]},
+  flash:{n:'Flash di colori',d:s=>1000-s*85,f:()=>[pick([R,G,O,W]),1]},
+  twinkle:{n:'Scintillio caldo',d:s=>400-s*30,f:()=>[O,.2+Math.random()*.8]},
+  snow:{n:'Neve',d:s=>350-s*25,f:()=>['#cfe6ff',.15+Math.random()*.85]},
+  fire:{n:'Camino acceso',d:()=>110,f:()=>[hsv(12+Math.random()*25,1,1),.3+Math.random()*.7]},
+  pulse:{n:'Rosso che pulsa',d:()=>120,f:(t,s)=>[R,.1+.9*(Math.sin(t*s/12)+1)/2]},
+  fade:{n:'Sfumatura rosso-verde',d:()=>120,f:(t,s)=>[mix(R,G,(Math.sin(t*s/25)+1)/2),1]},
+  aurora:{n:'Aurora',d:()=>150,f:(t,s)=>[hsv(120+80*(Math.sin(t*s/40)+1)/2,1,1),1]},
+  rainbow:{n:'Arcobaleno',d:()=>120,f:(t,s)=>[hsv(t*s*1.5,1,1),1]}
+};
+
+function stopAnim(){clearTimeout(anim);anim=null;if(micStop){micStop();micStop=null}document.querySelectorAll('.on').forEach(b=>b.classList.remove('on'))}
+function stopAll(){stopAnim();clearInterval(seqT);seqT=null;clearInterval(tourT);tourT=null}
+function startAnim(name){
+  clearTimeout(anim);let t=0;const a=A[name];
+  const loop=()=>{const s=+$('speed').value;if(pending<3){const [h,k]=a.f(t,s);color(h,k)}t++;anim=setTimeout(loop,Math.max(60,a.d(s)))};
+  loop();
+}
+function mark(btn){document.querySelectorAll('.on').forEach(b=>b.classList.remove('on'));if(btn)btn.classList.add('on')}
+
+async function music(btn){
+  stopAll();
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({audio:true});
+    const ctx=new AudioContext(),an=ctx.createAnalyser();an.fftSize=256;
+    ctx.createMediaStreamSource(st).connect(an);
+    const buf=new Uint8Array(an.frequencyBinCount);let h=0;
+    const id=setInterval(()=>{an.getByteFrequencyData(buf);
+      const lvl=Math.min(1,buf.reduce((a,b)=>a+b,0)/buf.length/80);h+=lvl*25;
+      if(pending<3)color(hsv(h,1,1),Math.max(.05,lvl))},100);
+    anim=id;micStop=()=>{clearInterval(id);st.getTracks().forEach(x=>x.stop());ctx.close()};
+    mark(btn);
+  }catch(e){status('Microfono non disponibile: '+e.message)}
+}
+
+function fx(i){i=Math.max(0,Math.min(210,i));$('idx').value=i;send([0x7B,0xFF,0x03,i,0xFF,0xFF,0xFF,0xFF,0xBF])}
+
+// UI build
+const sw=[['Rosso',R,'var(--red)'],['Verde',G,'var(--green)'],['Oro',O,'var(--gold)'],['Bianco caldo','#ffd2a0','#fff3dc']];
+sw.forEach(([n,h,bg])=>{const b=document.createElement('button');b.className='sw';b.style.background=bg;b.setAttribute('aria-label',n);b.onclick=()=>{stopAll();color(h)};$('swatches').appendChild(b)});
+Object.keys(A).forEach(k=>{const b=document.createElement('button');b.textContent=A[k].n;b.onclick=()=>{stopAll();mark(b);startAnim(k)};$('anims').appendChild(b)});
+
+$('connect').onclick=async()=>{
+  try{
+    status('Cerco i LED…');
+    await Ble.initialize({androidNeverForLocation:true});
+    const dev=await Ble.requestDevice({namePrefix:'LEDDMX',optionalServices:[SVC]});
+    await Ble.connect(dev.deviceId,()=>{ch=null;stopAll();status('Disconnesso. Tocca Connetti.')});
+    devId=dev.deviceId;ch=true;
+    status('Connesso a '+(dev.name||'LED')+'.');
+  }catch(e){status('Non connesso: '+(e.message||e))}
+};
+$('pon').onclick=()=>power(true);
+$('poff').onclick=()=>{stopAll();power(false)};
+$('pick').oninput=e=>{stopAll();color(e.target.value)};
+$('stop').onclick=stopAll;
+$('music').onclick=e=>music(e.currentTarget);
+$('seq').onclick=e=>{
+  stopAll();mark(e.currentTarget);const names=Object.keys(A);let i=0;
+  startAnim(names[0]);
+  seqT=setInterval(()=>{i=(i+1)%names.length;startAnim(names[i]);status('Sequenza: '+A[names[i]].n)},+$('seqsec').value*1000);
+};
+$('prev').onclick=()=>{stopAll();fx(+$('idx').value-1)};
+$('next').onclick=()=>{stopAll();fx(+$('idx').value+1)};
+$('sendfx').onclick=()=>{stopAll();fx(+$('idx').value||0)};
+$('rnd').onclick=()=>{stopAll();fx(Math.floor(Math.random()*211))};
+$('tour').onclick=e=>{stopAll();mark(e.currentTarget);fx(+$('idx').value||0);
+  tourT=setInterval(()=>fx(+$('idx').value>=210?0:+$('idx').value+1),+$('tour').previousElementSibling.value*1000)};
+$('setsleep').onclick=()=>{
+  clearTimeout(sleepT);const m=+$('sleep').value;
+  if(!m){status('Timer annullato.');return}
+  sleepT=setTimeout(()=>{stopAll();power(false);status('Spento dal timer.')},m*60000);
+  status('Si spegne tra '+m+' minuti. Tieni la pagina aperta.');
+};
+$('bri').onchange=()=>{const p=+$('bri').value;sv('bri',p);send([0x7B,0xFF,0x01,Math.round(p*32/100),p,0x00,0xFF,0xFF,0xBF])};
+$('order').onchange=()=>sv('order',$('order').value);
+$('proto').onchange=()=>sv('proto',$('proto').value);
+$('wake').onchange=async e=>{
+  try{if(e.target.checked){wl=await navigator.wakeLock.request('screen')}else if(wl){await wl.release();wl=null}}
+  catch(err){status('Schermo sempre acceso non disponibile.');e.target.checked=false}
+};
+$('order').value=ld('order','RGB');$('proto').value=ld('proto','A');$('bri').value=ld('bri','100');
+</script>
+</body>
+</html>
