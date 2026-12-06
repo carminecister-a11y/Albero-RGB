@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Led Natale</title>
+<style>
+:root{--g:rgba(255,255,255,.12);--gb:rgba(255,255,255,.28);--m:rgba(255,255,255,.65);--gold:#f6c453}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;background:#06170f;overflow:hidden}
+.bg{position:fixed;inset:0;background:radial-gradient(120% 80% at 50% 0,#0e3a26,#06170f 70%)}
+.bg i{position:absolute;border-radius:50%;filter:blur(60px);opacity:.5;animation:fl 14s ease-in-out infinite alternate}
+.bg i:nth-child(1){width:60vmax;height:60vmax;left:-20vmax;top:-10vmax;background:#c1121f}
+.bg i:nth-child(2){width:50vmax;height:50vmax;right:-18vmax;top:30%;background:#d99a1c;animation-delay:-5s}
+.bg i:nth-child(3){width:55vmax;height:55vmax;left:10%;bottom:-25vmax;background:#a4161a;animation-delay:-9s}
+@keyframes fl{to{transform:translate(8vmax,6vmax) scale(1.15)}}
+#glow{position:fixed;inset:0;mix-blend-mode:screen;opacity:.45;pointer-events:none}
+#snow{position:fixed;inset:0;pointer-events:none}
+.app{position:fixed;inset:0;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0)}
+main{flex:1;overflow:auto;padding:10px 14px 120px}
+.glass{background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.06));backdrop-filter:blur(22px) saturate(1.8);-webkit-backdrop-filter:blur(22px) saturate(1.8);border:1px solid var(--gb);border-radius:24px;box-shadow:inset 0 1px 1px rgba(255,255,255,.5),inset 0 -1px 2px rgba(255,255,255,.1),0 10px 30px rgba(0,0,0,.35)}
+.card{padding:14px;margin-bottom:12px}
+h1{font-size:20px;margin:4px;text-align:center}
+.tree{display:block;margin:0 auto;width:min(46vw,190px);filter:drop-shadow(0 6px 18px rgba(0,0,0,.4))}
+button{font:inherit;color:#fff;cursor:pointer}
+.btn{padding:12px 16px;border-radius:18px;border:1px solid var(--gb);background:var(--g);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:inset 0 1px 1px rgba(255,255,255,.45)}
+.btn:active{transform:scale(.96)}
+.btn.main{width:100%;font-weight:600;background:linear-gradient(135deg,rgba(220,40,50,.55),rgba(246,196,83,.35))}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.sw{width:42px;height:42px;border-radius:50%;border:2px solid rgba(255,255,255,.6);box-shadow:inset 0 2px 3px rgba(255,255,255,.5),0 4px 10px rgba(0,0,0,.4)}
+input[type=color]{width:50px;height:50px;border:0;background:none;padding:0}
+.fx{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.fx button{padding:12px 4px;border-radius:20px;border:1px solid var(--gb);background:var(--g);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:inset 0 1px 1px rgba(255,255,255,.5);font-size:12px}
+.fx button span{display:block;font-size:28px;margin-bottom:2px}
+.fx button.on{background:linear-gradient(135deg,rgba(246,196,83,.5),rgba(220,40,50,.4));border-color:var(--gold)}
+label{display:block;font-size:14px;color:var(--m);margin:12px 0 4px}
+input[type=range]{width:100%;accent-color:var(--gold)}
+select{width:100%;padding:10px;border-radius:14px;border:1px solid var(--gb);background:rgba(0,0,0,.3);color:#fff;font:inherit}
+nav{position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0));display:flex;padding:6px;gap:4px;border-radius:30px}
+nav button{flex:1;border:0;background:none;padding:9px 0;border-radius:24px;font-size:12px;color:var(--m)}
+nav button b{display:block;font-size:22px;font-weight:400}
+nav button.on{background:rgba(255,255,255,.2);color:#fff;box-shadow:inset 0 1px 1px rgba(255,255,255,.5)}
+.tab{display:none}.tab.on{display:block}
+#st{font-size:13px;color:var(--m);text-align:center;margin:4px 0 8px}
+#cal{display:none;position:fixed;left:20px;right:20px;top:28%;z-index:9;padding:22px;text-align:center;background:rgba(10,30,20,.55)}
+</style></head><body>
+<div class="bg"><i></i><i></i><i></i></div><div id="glow"></div><canvas id="snow"></canvas>
+<div class="app"><main>
+<h1>🎄 Led Natale</h1>
+<svg class="tree" viewBox="0 0 200 230" id="tree">
+<polygon points="100,18 168,100 132,100 182,160 118,160 150,205 50,205 82,160 18,160 68,100 32,100" fill="#0d5a32" stroke="#1f9d5a" stroke-width="2"/>
+<rect x="88" y="205" width="24" height="20" rx="4" fill="#6b3f1d"/>
+<polygon id="star" points="100,0 106,14 121,14 109,23 114,38 100,29 86,38 91,23 79,14 94,14" fill="#f6c453"/>
+</svg>
+<div id="st">Non connesso</div>
+<div class="card glass"><button class="btn main" id="conn">Connetti ai LED</button></div>
+
+<section class="tab on" id="t0"><div class="fx" id="fx"></div></section>
+
+<section class="tab" id="t1"><div class="card glass">
+<div class="row" style="justify-content:space-between"><input type="color" id="col" value="#ff2a2a"><div class="row" id="pre"></div></div>
+<div class="row" style="margin-top:14px"><button class="btn" id="off">Spegni luci</button></div></div></section>
+
+<section class="tab" id="t2"><div class="card glass">
+<label>Luminosità: <span id="bv">100</span>%</label><input type="range" id="br" min="5" max="100" value="100">
+<label>Velocità: <span id="sv">1.0</span>x</label><input type="range" id="sp" min="3" max="30" value="10">
+<label>Timer di spegnimento</label>
+<select id="tm"><option value="0">Mai</option><option value="15">15 minuti</option><option value="30">30 minuti</option><option value="60">1 ora</option><option value="120">2 ore</option><option value="480">8 ore</option></select>
+<label><input type="checkbox" id="wl" checked> Tieni lo schermo acceso (serve per le animazioni)</label>
+<button class="btn" id="calb" style="width:100%;margin-top:14px">🎨 Calibra i colori</button>
+</div></section>
+</main>
+<nav class="glass"><button class="on" data-t="0"><b>✨</b>Effetti</button><button data-t="1"><b>🎨</b>Colore</button><button data-t="2"><b>⚙️</b>Impostazioni</button></nav>
+</div>
+<div id="cal" class="glass"><div id="calt" style="font-size:17px;line-height:1.4"></div>
+<div class="row" style="justify-content:center;margin-top:16px"><button class="btn" data-c="0">🔴 Rosso</button><button class="btn" data-c="1">🟢 Verde</button><button class="btn" data-c="2">🔵 Blu</button></div>
+<button class="btn" id="calx" style="margin-top:12px;font-size:13px">Annulla</button></div>
+<script>
+const $=s=>document.querySelector(s);
+let char=null,mode='fx',fx=0,cur=[255,42,42],timer=null,lock=null,off=false,O=[0,1,2],calOn=false;
+try{const s=localStorage.getItem('ledO');if(s)O=JSON.parse(s)}catch(e){}
+const hex=c=>'#'+c.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
+const unhex=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
+const rnd=(i,k=1)=>{const x=Math.sin(i*12.9898+k*78.233)*43758.5453;return x-Math.floor(x)};
+const vn=x=>{const i=Math.floor(x),f=x-i,s=f*f*(3-2*f);return rnd(i)*(1-s)+rnd(i+1)*s};
+const mul=(c,k)=>c.map(v=>v*k);
+const lerp=(a,b,s)=>a.map((v,k)=>v+(b[k]-v)*s);
+const pal=(P,x)=>{const n=P.length,y=((x%n)+n)%n,i=Math.floor(y),f=y-i,s=f*f*(3-2*f);return lerp(P[i],P[(i+1)%n],s)};
+const hsv=(h,s,v)=>{h=((h%1)+1)%1;const i=Math.floor(h*6),f=h*6-i,p=v*(1-s),q=v*(1-f*s),t=v*(1-(1-f)*s);return[[v,t,p],[q,v,p],[p,v,t],[p,q,v],[t,p,v],[v,p,q]][i%6].map(x=>x*255)};
+const RED=[255,10,15],GRN=[0,210,70],GLD=[255,170,15],WW=[255,190,110],BLU=[0,110,255],WHT=[255,255,255],PNK=[255,40,150],PUR=[140,30,255],ORG=[255,80,0],CYA=[0,230,255],MAG=[255,0,200],ICE=[110,170,255];
+// Stili
+const fade=(P,s=.4)=>t=>pal(P,t*s);
+const breathe=(P,s=.4)=>t=>mul(pal(P,t*s*.5),.15+.85*Math.pow(Math.sin(t*s*1.7),2));
+const twinkle=(P,s=.4)=>t=>mul(pal(P,t*s),.6+.4*vn(t*11));
+const blink=(P,s=1)=>t=>{const n=P.length,i=Math.floor(t*s),f=t*s-i,k=f<.12?f/.12:f<.8?1:(1-f)/.2;return mul(P[i%n],.1+.9*k)};
+const flicker=(c,s=1)=>t=>mul(c,.4+.6*(.7*vn(t*8*s)+.3*vn(t*21*s)));
+const beat=(c,s=1.1)=>t=>{const d=(t*s)%1,k=Math.exp(-Math.pow((d-.1)/.06,2))+.7*Math.exp(-Math.pow((d-.3)/.07,2));return mul(c,.1+.9*Math.min(1,k))};
+const sparkle=(P,c=WHT,r=5,th=.7)=>t=>{const b=mul(pal(P,t*.25),.55),f=(t*r)%1,s=rnd(Math.floor(t*r),3)>th?Math.pow(1-f,3):0;return lerp(b,c,s)};
+const comet=(c,per=3.5)=>t=>{const T=t/per,f=T-Math.floor(T),k=f<.08?f/.08:Math.exp(-(f-.08)*5);return lerp(mul(c,.06),lerp(c,WHT,.5),k)};
+const burst=(per=2.4)=>t=>{const T=t/per,i=Math.floor(T),f=T-i,k=Math.exp(-f*3.2)*(f<.05?f/.05:1);return mul(hsv(rnd(i,7),1,1),.04+.96*k)};
+const storm=()=>t=>{const T=t*2,i=Math.floor(T),f=T-i,k=rnd(i,9)>.75?Math.exp(-f*7):0;return lerp([10,0,60],[220,230,255],k)};
+const fire=(a,b,c2)=>t=>{const k=.25+.75*(.6*vn(t*6)+.4*vn(t*15+9));return[a*(.45+.55*k),b*k*k,c2*k*k*k]};
+const FX=[
+['Albero','🎄',t=>mul(pal([RED,GLD,GRN,WW],t*.35),.82+.18*Math.sin(t*3))],
+['Camino','🔥',fire(255,95,5)],['Aurora','🌌',fade([[0,255,120],[0,200,210],[130,60,255],[0,255,170]],.22)],
+['Candela','🕯️',flicker([255,115,18])],['Neve','❄️',sparkle([ICE,[150,200,255]],WHT,5)],
+['Babbo Natale','🎅',fade([RED,[255,35,10],RED,[255,190,140]],.5)],['Luci a festa','🎁',fade([RED,GRN,GLD,BLU],.8)],
+['Magia','🪄',twinkle([[160,40,255],[255,175,40],PNK],.5)],['Cuore','❤️',beat(RED)],
+['Notte stellata','⭐',sparkle([[8,20,95],[15,30,120]],[255,245,200],7,.75)],['Ghirlanda','✨',twinkle([GLD,[255,90,0],[255,205,90],RED],.4)],
+['Arcobaleno','🌈',t=>hsv(t*.08,1,1)],['Renna','🦌',breathe([[190,100,25],RED],.5)],['Pupazzo','⛄',twinkle([ICE,WHT,[170,215,255]],.35)],
+['Cioccolata','☕',breathe([[120,45,10],[255,100,20]],.35)],['Bastoncino','🍬',blink([RED,WHT],1.2)],['Campane','🔔',blink([GLD,WHT],1.6)],
+['Calza','🧦',fade([RED,WHT,GRN],.5)],['Zenzero','🍪',breathe([[200,90,20],[255,150,40]],.4)],['Vischio','🌿',fade([GRN,[150,255,60],WW],.35)],
+['Agrifoglio','🍃',twinkle([GRN,RED],.3)],['Slitta','🛷',blink([RED,GLD,WHT],2.2)],['Elfo','🧝',fade([GRN,RED,GLD],.9)],
+['Regali','🎀',blink([RED,GRN,GLD,BLU,PNK],1.4)],['Cometa','☄️',comet(CYA)],['Stella cadente','🌠',comet(GLD,4.5)],
+['Luna','🌙',breathe([[180,200,255],[60,80,160]],.25)],['Ghiaccio','🧊',fade([ICE,[0,120,255],[200,240,255]],.35)],['Fiocco','🌨️',sparkle([[40,80,160],ICE],WHT,8,.65)],
+['Brina','🥶',fade([[150,200,255],[200,255,255]],.3)],['Tramonto','🌅',fade([[255,60,0],[255,140,20],[200,30,100],[80,20,140]],.2)],
+['Oceano','🌊',fade([BLU,[0,200,200],[0,60,160]],.3)],['Foresta','🌲',fade([[0,120,40],[0,200,80],[40,160,20]],.25)],['Lava','🌋',fire(255,28,0)],
+['Oro','🏆',twinkle([GLD,[255,120,0]],.5)],['Rubino','💎',breathe([RED,[200,0,60]],.5)],['Smeraldo','💚',breathe([GRN,[0,255,150]],.5)],
+['Zaffiro','💙',breathe([BLU,[40,60,255]],.5)],['Ametista','💜',breathe([PUR,[200,60,255]],.5)],['Rosa','🌸',fade([PNK,[255,100,180],[255,180,220]],.35)],
+['Caramello','🍮',fade([[255,120,10],[255,170,40]],.3)],['Arancia','🍊',breathe([ORG,[255,130,0]],.5)],['Limone','🍋',fade([[255,230,0],[200,255,40]],.3)],
+['Menta','🌱',fade([[0,255,170],[100,255,200]],.3)],['Discoteca','🪩',blink([MAG,CYA,GLD,GRN,RED,BLU],2.5)],['Temporale','⚡',storm()],
+['Fuochi','🎆',burst()],['Brindisi','🥂',fade([GLD,WHT,[255,220,120]],.4)],['Capodanno','🎊',t=>{const i=Math.floor(t*1.6),f=t*1.6-i;return mul(hsv(rnd(i,2),1,1),.3+.7*Math.min(1,f*5))}],
+['Polvere stelle','💫',twinkle([[255,230,150],[150,150,255]],.35)],['Notte Natale','🌃',fade([[20,0,80],[0,40,120],[80,0,100]],.25)],
+['Pace','🕊️',breathe([WHT,[200,220,255]],.25)],['Amore','💕',beat(PNK,1.3)],['Ritmo','🎵',t=>mul(hsv(t*.05,1,1),.35+.65*Math.pow(Math.sin(t*5),4))],
+['Polare','🐧',fade([ICE,[0,255,180],[120,100,255]],.25)],['Lanterna','🏮',flicker([255,60,10],.7)]
+];
+// UI
+['#ff2a2a','#1fd15a','#f6c453','#ffffff','#2a7bff','#c43bff'].forEach(c=>{const b=document.createElement('button');b.className='sw';b.style.background=c;b.onclick=()=>setCol(unhex(c));$('#pre').append(b)});
+function setCol(c){cur=c;$('#col').value=hex(c);mode='solid';off=false;selFx(-1)}
+$('#col').oninput=e=>setCol(unhex(e.target.value));
+$('#off').onclick=()=>{mode='solid';cur=[0,0,0];off=true;selFx(-1)};
+FX.forEach((v,k)=>{const b=document.createElement('button');b.dataset.k=k;b.innerHTML=`<span>${v[1]}</span>${v[0]}`;b.onclick=()=>{mode='fx';fx=k;off=false;selFx(k)};$('#fx').append(b)});
+function selFx(k){document.querySelectorAll('#fx button').forEach(b=>b.classList.toggle('on',+b.dataset.k===k))}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button,.tab').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('#t'+b.dataset.t).classList.add('on')});
+$('#br').oninput=e=>$('#bv').textContent=e.target.value;
+$('#sp').oninput=e=>$('#sv').textContent=(e.target.value/10).toFixed(1);
+$('#tm').onchange=e=>{clearTimeout(timer);const m=+e.target.value;if(m)timer=setTimeout(async()=>{$('#off').click();await new Promise(r=>setTimeout(r,500));send([0x7B,4,4,0,255,255,255,255,0xBF])},m*60000)};
+$('#wl').onchange=wake;
+async function wake(){try{if($('#wl').checked&&navigator.wakeLock)lock=await navigator.wakeLock.request('screen');else if(lock){lock.release();lock=null}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});
+// Albero
+const bulbs=[];
+[[100,42,1],[100,82,3],[100,120,4],[100,162,5],[100,198,6]].forEach(([cx,y,c],r)=>{const w=[0,22,38,56,70][r];for(let j=0;j<c;j++){const e=document.createElementNS('http://www.w3.org/2000/svg','circle');e.setAttribute('cx',cx+(c===1?0:-w+2*w*j/(c-1)));e.setAttribute('cy',y);e.setAttribute('r',6.5);$('#tree').insertBefore(e,$('#star'));bulbs.push(e)}});
+// BLE (comandi verificati su LEDDMX-03)
+const SV='0000ffe0-0000-1000-8000-00805f9b34fb',CH='0000ffe1-0000-1000-8000-00805f9b34fb';
+const pkt=(a,b,c)=>[0x7B,0xFF,7,a,b,c,255,255,0xBF];
+let busy=false,last=null;
+async function send(a){if(!char)return;const d=new Uint8Array(a);try{await char.writeValueWithoutResponse(d)}catch(e){try{await char.writeValue(d)}catch(_){}}}
+$('#conn').onclick=async()=>{try{
+if(!navigator.bluetooth){$('#st').textContent='Apri il file con Chrome su Android';return}
+const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'LEDDMX'}],optionalServices:[SV]});
+$('#st').textContent='Connessione…';const s=await(await d.gatt.connect()).getPrimaryService(SV);char=await s.getCharacteristic(CH);
+d.addEventListener('gattserverdisconnected',()=>{char=null;$('#st').textContent='Disconnesso';$('#conn').textContent='Connetti ai LED'});
+$('#st').textContent='Connesso: '+d.name;$('#conn').textContent='Connesso ✓';last=null;
+await send([0x7B,4,4,1,255,255,255,255,0xBF]);await send([0x7B,1,100,1,255,255,255,255,0xBF]);wake();
+let saved=false;try{saved=!!localStorage.getItem('ledO')}catch(e){}
+if(!saved)calStart();
+}catch(e){$('#st').textContent='Errore: '+e.message}};
+// Calibrazione colori
+let cs=0,ca=0;
+async function calStart(){if(!char){$('#st').textContent='Connettiti prima ai LED';return}calOn=true;cs=1;$('#cal').style.display='block';$('#calt').textContent='Calibrazione 1/2: che colore vedi sulla striscia adesso?';await send(pkt(255,0,0))}
+function calEnd(){calOn=false;$('#cal').style.display='none';last=null}
+$('#calb').onclick=calStart;$('#calx').onclick=calEnd;
+document.querySelectorAll('#cal [data-c]').forEach(b=>b.onclick=async()=>{const c=+b.dataset.c;
+if(cs===1){ca=c;cs=2;$('#calt').textContent='Calibrazione 2/2: e adesso?';await send(pkt(0,255,0))}
+else if(cs===2){if(c===ca){cs=1;$('#calt').textContent='Hai scelto lo stesso colore: riproviamo. Che colore vedi?';await send(pkt(255,0,0));return}
+O=[ca,c,3-ca-c];try{localStorage.setItem('ledO',JSON.stringify(O))}catch(e){}calEnd();$('#st').textContent='Colori calibrati ✓'}});
+// Loop
+let t0=performance.now(),ls=0;
+function frame(now){
+const t=(now-t0)/1000*($('#sp').value/10),br=$('#br').value/100;
+const c=(mode==='fx'?FX[fx][2](t):cur).map(v=>Math.max(0,Math.min(255,v))),sc=mul(c,br);
+$('#glow').style.background=`radial-gradient(70% 55% at 50% 22%,${hex(sc)},transparent 70%)`;
+$('#star').setAttribute('fill',hex(lerp([246,196,83],sc,.4)));
+bulbs.forEach((b,k)=>{const bc=mul(mode==='fx'?FX[fx][2](t-k*.12):cur,br);b.setAttribute('fill',hex(bc));b.style.filter=`drop-shadow(0 0 6px ${hex(bc)})`});
+if(char&&!busy&&!calOn&&now-ls>55){const q=sc.map(Math.round),r=[q[O[0]],q[O[1]],q[O[2]]];
+if(!last||r.some((v,i)=>Math.abs(v-last[i])>=2)||(off&&last.some(v=>v))){last=r;ls=now;busy=true;send(pkt(r[0],r[1],r[2])).finally(()=>busy=false)}}
+requestAnimationFrame(frame)}
+// Neve
+const cv=$('#snow'),cx=cv.getContext('2d');let fl=[];
+function rs(){cv.width=innerWidth;cv.height=innerHeight;fl=Array.from({length:70},()=>({x:Math.random()*cv.width,y:Math.random()*cv.height,r:1+Math.random()*3,s:.4+Math.random()*1.2,d:Math.random()*6}))}
+rs();addEventListener('resize',rs);
+(function sn(){cx.clearRect(0,0,cv.width,cv.height);cx.fillStyle='rgba(255,255,255,.85)';fl.forEach(f=>{f.y+=f.s;f.d+=.02;f.x+=Math.sin(f.d)*.5;if(f.y>cv.height){f.y=-5;f.x=Math.random()*cv.width}cx.beginPath();cx.arc(f.x,f.y,f.r,0,7);cx.fill()});requestAnimationFrame(sn)})();
+selFx(0);requestAnimationFrame(frame);
+</script></body></html>
