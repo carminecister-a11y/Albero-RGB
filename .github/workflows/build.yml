@@ -1,0 +1,52 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install
+        run: |
+          npm init -y
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor-community/bluetooth-le@7 esbuild
+      - name: Web files
+        run: |
+          mkdir -p www src
+          cp index.html www/index.html
+          echo "import {BleClient} from '@capacitor-community/bluetooth-le'; window.Ble=BleClient;" > src/ble.js
+          npx esbuild src/ble.js --bundle --format=iife --outfile=www/ble.js
+      - name: Android project
+        run: |
+          echo '{"appId":"com.albero.natale","appName":"Albero Natale","webDir":"www"}' > capacitor.config.json
+          npx cap add android
+          python3 - <<'PY'
+          p='android/app/src/main/AndroidManifest.xml'
+          s=open(p).read()
+          perms='''
+              <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+              <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
+              <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
+              <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30"/>
+              <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+              <uses-feature android:name="android.hardware.bluetooth_le" android:required="true"/>
+          '''
+          s=s.replace('<application',perms+'<application',1)
+          open(p,'w').write(s)
+          PY
+          npx cap sync android
+      - name: Build
+        run: cd android && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: albero-natale-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
